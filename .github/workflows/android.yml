@@ -2,6 +2,8 @@ name: Build APK
 on:
   push: { branches: [main] }
   workflow_dispatch: {}
+permissions:
+  contents: write
 jobs:
   pc-program:
     # The APK carries the Windows PC program so the phone can hand it to a PC (Network › Get the PC Program)
@@ -33,3 +35,9 @@ jobs:
         with:
           name: bitmo-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.5.0
+          name: "Bitmo v0.5.0"
+          body: "Bitmo 0.5.0: Android gamepad & F1 wheel app"
+          files: android/app/build/outputs/apk/debug/app-debug.apk
