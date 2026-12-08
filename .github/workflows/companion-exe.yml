@@ -1,0 +1,78 @@
+name: Build PC Companion
+on:
+  workflow_dispatch: {}
+  push: { branches: [main], paths: ["companion-rs/**", "android/icons/app-icon.png"] }
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --manifest-path companion-rs/Cargo.toml
+      - run: cargo build --release --manifest-path companion-rs/Cargo.toml
+      - shell: bash
+        run: mkdir -p dist && cp companion-rs/target/release/BitmoCompanion.exe companion-rs/open-firewall.bat companion-rs/config.example.json dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitmoCompanion-windows
+          path: |
+            dist/BitmoCompanion.exe
+            dist/open-firewall.bat
+            dist/config.example.json
+
+  linux-appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --manifest-path companion-rs/Cargo.toml
+      - run: cargo build --release --manifest-path companion-rs/Cargo.toml
+      - name: Build AppImage
+        run: |
+          mkdir -p AppDir/usr/bin AppDir/usr/share/bitmo-companion AppDir/usr/share/icons/hicolor/256x256/apps AppDir/usr/share/applications
+          cp companion-rs/target/release/BitmoCompanion AppDir/usr/bin/BitmoCompanion
+          chmod +x AppDir/usr/bin/BitmoCompanion
+          cp companion-rs/config.example.json AppDir/usr/share/bitmo-companion/config.example.json
+          cp android/icons/app-icon.png AppDir/bitmo-companion.png
+          cp android/icons/app-icon.png AppDir/usr/share/icons/hicolor/256x256/apps/bitmo-companion.png
+          ln -sf bitmo-companion.png AppDir/.DirIcon
+          cat > AppDir/bitmo-companion.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Bitmo Companion
+          Comment=Phone gamepad, racing wheel and telemetry PC companion
+          Exec=BitmoCompanion
+          Icon=bitmo-companion
+          Terminal=true
+          Categories=Game;
+          EOF
+          cp AppDir/bitmo-companion.desktop AppDir/usr/share/applications/bitmo-companion.desktop
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          BIN="$HERE/usr/bin/BitmoCompanion"
+          if [ -t 0 ] || [ -t 1 ] || [ "$#" -gt 0 ]; then
+              exec "$BIN" "$@"
+          fi
+          if [ -n "$DISPLAY" ] || [ -n "$WAYLAND_DISPLAY" ]; then
+              for term in konsole gnome-terminal kitty alacritty xfce4-terminal foot wezterm lxterminal mate-terminal tilix x-terminal-emulator xterm; do
+                  if command -v "$term" >/dev/null 2>&1; then
+                      case "$term" in
+                          gnome-terminal) exec "$term" -- "$BIN" ;;
+                          xfce4-terminal|mate-terminal|tilix) exec "$term" -x "$BIN" ;;
+                          wezterm) exec "$term" start -- "$BIN" ;;
+                          *) exec "$term" -e "$BIN" ;;
+                      esac
+                  fi
+              done
+          fi
+          exec "$BIN"
+          EOF
+          chmod +x AppDir/AppRun
+          curl -fL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream AppDir BitmoCompanion-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitmoCompanion-linux-appimage
+          path: BitmoCompanion-x86_64.AppImage

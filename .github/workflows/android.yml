@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push: { branches: [main] }
+  workflow_dispatch: {}
+jobs:
+  pc-program:
+    # The APK carries the Windows PC program so the phone can hand it to a PC (Network › Get the PC Program)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --manifest-path companion-rs/Cargo.toml
+      - run: cargo build --release --manifest-path companion-rs/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-program-for-apk
+          path: companion-rs/target/release/BitmoCompanion.exe
+  apk:
+    needs: pc-program
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-program-for-apk
+          path: android/app/src/main/assets/pc
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: "8.7" }
+      - run: gradle -p android :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitmo-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

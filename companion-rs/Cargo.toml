@@ -1,0 +1,31 @@
+[package]
+name = "bitmo-companion"
+version = "0.5.0"
+edition = "2021"
+description = "Low-footprint Rust PC companion for Bitmo"
+
+[lib]
+name = "bitmo_companion"
+path = "src/lib.rs"
+
+[[bin]]
+name = "BitmoCompanion"
+path = "src/main.rs"
+
+[dependencies]
+local-ip-address = "0.6"
+serde_json = "1"
+serialport = { version = "4", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+vigem-client = { version = "0.1", features = ["unstable_xtarget_notification"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

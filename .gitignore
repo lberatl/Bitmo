@@ -1,0 +1,23 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+android/app/src/main/assets/pc/BitmoCompanion.exe
+
+# Rust companion
+companion-rs/target/
+companion-rs/dist/
+*.AppImage
+
+# Recordings / releases / OS
+*.jsonl
+release/
+.DS_Store
+Thumbs.db
+__pycache__/
